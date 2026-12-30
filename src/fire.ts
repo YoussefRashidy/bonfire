@@ -302,6 +302,7 @@ export class BonfireFlames {
     uTime: { value: number };
     uIgnition: { value: number };
     uFlameHeight: { value: number };
+    uFlameWidth: { value: number };
     uWind: { value: THREE.Vector2 };
     uQuality: { value: number };
   };
@@ -327,6 +328,7 @@ export class BonfireFlames {
       uTime: { value: 0 },
       uIgnition: { value: 0 },
       uFlameHeight: { value: this.params.flameHeight },
+      uFlameWidth: { value: 1.0 },
       uWind: { value: new THREE.Vector2(0.22, 0.16) },
       uQuality: { value: 1.0 },
     };
@@ -455,6 +457,7 @@ export class BonfireFlames {
         uniform float uTime;
         uniform float uIgnition;
         uniform float uFlameHeight;
+        uniform float uFlameWidth;
         uniform vec2 uWind;
         uniform float uSwayAmp;
         uniform float uSeed;
@@ -476,8 +479,10 @@ export class BonfireFlames {
 
           vec3 pos = position;
           float widthScale = mix(0.45, 1.0, smoothstep(0.0, 0.72, uIgnition));
-          pos.xz *= widthScale;
+          pos.xz *= widthScale * uFlameWidth;
           pos.y *= hScale;
+          // Soft-compress the tallest flame tips so they never swallow the sword hilt
+          pos.y = pos.y < 1.3 ? pos.y : 1.3 + (pos.y - 1.3) * 0.35;
 
           float hPow = pow(aHeight, 1.35);
           float swirl = uTime * 1.2 + aHeight * 2.9 + uSeed;
@@ -609,6 +614,7 @@ export class BonfireFlames {
         uniform float uTime;
         uniform float uIgnition;
         uniform float uFlameHeight;
+        uniform float uFlameWidth;
         uniform vec2 uWind;
 
         varying vec2 vUv;
@@ -630,8 +636,10 @@ export class BonfireFlames {
           float widthScale = mix(0.42, 1.0, smoothstep(0.0, 0.76, uIgnition));
 
           vec3 pos = position;
-          pos.xz *= widthScale;
+          pos.xz *= widthScale * uFlameWidth;
           pos.y *= hScale;
+          // Soft-compress the tallest flame tips so they never swallow the sword hilt
+          pos.y = pos.y < 1.3 ? pos.y : 1.3 + (pos.y - 1.3) * 0.35;
 
           float hPow = pow(aHeight, 1.38);
           float wave = sin(uTime * 4.8 - aHeight * 6.4 + aSeed * 1.9) * 0.13 * hPow * ignScale;
@@ -737,6 +745,7 @@ export class BonfireFlames {
 
         uniform float uTime;
         uniform float uFlameHeight;
+        uniform float uFlameWidth;
         uniform vec2 uWind;
         uniform float uSeed;
 
@@ -848,6 +857,10 @@ export class BonfireFlames {
     const wind = this.sharedUniforms.uWind.value;
     this.heatWorldPos.set(wind.x * 0.45 * this.ignition, h, wind.y * 0.45 * this.ignition);
     return target.copy(this.heatWorldPos).applyMatrix4(this.group.matrixWorld);
+  }
+
+  public setFlameWidth(scale: number): void {
+    this.sharedUniforms.uFlameWidth.value = scale;
   }
 
   public triggerFlare(elapsedTime: number, strength = 1.0): void {

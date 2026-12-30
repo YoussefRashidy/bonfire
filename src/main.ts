@@ -64,9 +64,9 @@ function saveHumanity(data: HumanityData): void {
   }
 }
 
-function computeHumanityScale(offered: number): number {
+function computeHumanityG(offered: number): number {
   const n = Math.max(0, offered);
-  return 1.0 + 0.6 * (1.0 - Math.exp(-n / 10));
+  return 1.0 - Math.exp(-n / 4);
 }
 
 function lerpAngleRad(a: number, b: number, t: number): number {
@@ -75,6 +75,9 @@ function lerpAngleRad(a: number, b: number, t: number): number {
 }
 
 const humanity: HumanityData = loadHumanity();
+let displayG = computeHumanityG(humanity.offered);
+let gEase: { from: number; to: number; startSim: number } | null = null;
+const G_EASE_SECONDS = 2.5;
 
 const state = {
   flameHeight: BASE_FLAME_HEIGHT,
@@ -401,22 +404,24 @@ function applyQuality(): void {
     flameHeight: state.flameHeight,
     windStrength: state.windStrength,
     windAngleDeg: state.windAngleDeg,
-    lightIntensity: state.lightIntensity,
+    lightIntensity: state.lightIntensity * (1.0 + 0.6 * displayG),
     lightRadius: state.lightRadius,
     lowQuality: state.lowQuality,
   });
 }
 
 function applyHumanityScaling(): void {
-  const scale = computeHumanityScale(humanity.offered);
-  state.flameHeight = Number((BASE_FLAME_HEIGHT * scale).toFixed(4));
-  state.lightRadius = Number((BASE_LIGHT_RADIUS * scale).toFixed(3));
-  state.emberCount = Math.round(BASE_EMBER_COUNT * scale);
+  const g = displayG;
+  state.flameHeight = Number((BASE_FLAME_HEIGHT * (1.0 + 0.8 * g)).toFixed(4));
+  state.lightRadius = Number((BASE_LIGHT_RADIUS * (1.0 + 0.6 * g)).toFixed(3));
+  state.emberCount = Math.round(BASE_EMBER_COUNT * (1.0 + 0.8 * g));
 
   fire.setParams({
     flameHeight: state.flameHeight,
     lightRadius: state.lightRadius,
+    lightIntensity: state.lightIntensity * (1.0 + 0.6 * g),
   });
+  fire.setFlameWidth(1.0 + 0.3 * g);
   embers.setCount(state.emberCount);
   flameHeightCtrl?.updateDisplay();
   emberCountCtrl?.updateDisplay();
@@ -452,7 +457,7 @@ function offerHumanity(): void {
   humanity.held -= 1;
   humanity.offered += 1;
   saveHumanity(humanity);
-  applyHumanityScaling();
+  gEase = { from: displayG, to: computeHumanityG(humanity.offered), startSim: simTime };
   syncHumanityUI();
 
   fire.triggerFlare(simTime, prefersReducedMotion() ? 0.45 : 1.0);
@@ -832,7 +837,7 @@ emberCountCtrl = gui.add(state, 'emberCount', 40, 600, 10).name('Ember Count').o
   embers.setCount(state.emberCount);
 });
 gui.add(state, 'lightIntensity', 0.0, 12.0, 0.1).name('Light Intensity').onChange(() => {
-  fire.setParams({ lightIntensity: state.lightIntensity });
+  fire.setParams({ lightIntensity: state.lightIntensity * (1.0 + 0.6 * displayG) });
 });
 gui.add(state, 'heatDistortion', 0.0, 2.0, 0.05).name('Heat Distortion').onChange(() => {
   post.setHeatDistortionMultiplier(state.heatDistortion);
@@ -1072,6 +1077,14 @@ function animate(): void {
       controls.autoRotate = true;
     }
     controls.update();
+  }
+
+  if (gEase !== null) {
+    const u = THREE.MathUtils.clamp((simTime - gEase.startSim) / G_EASE_SECONDS, 0, 1);
+    const eased = 1.0 - Math.pow(1.0 - u, 3);
+    displayG = THREE.MathUtils.lerp(gEase.from, gEase.to, eased);
+    applyHumanityScaling();
+    if (u >= 1) gEase = null;
   }
 
   fire.setIgnition(ignition);
