@@ -2,7 +2,7 @@
 
 A small, quiet 3D bonfire in your browser. Light it, sit down, stay a while.
 
-**[Rest here](https://youssefrashidy.github.io/bonfire/)**
+**[Rest here](https://bonfire-liart.vercel.app/)**
 
 ## What you can do
 - Click the sword to light the fire
