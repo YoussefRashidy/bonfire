@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 
-import type { MusicTrack } from './config';
+import { DEFAULT_TRACK_ID, type MusicTrack } from './config';
 
 const MUSIC_STORAGE_KEY = 'bonfire-music-settings';
 const DEFAULT_MUSIC_VOLUME = 0.35;
@@ -252,6 +252,7 @@ export class ShrineMusicPlayer {
   private allFailed = false;
   private silenced: boolean;
   private resting = false;
+  private cardVisible = false;
   private disposed = false;
   private volume: number;
   private fadeGainFactor = 1;
@@ -300,8 +301,14 @@ export class ShrineMusicPlayer {
     const savedIndex = saved.trackKey
       ? this.tracks.findIndex((track) => getTrackKey(track) === saved.trackKey)
       : -1;
-    this.currentIndex = savedIndex >= 0 ? savedIndex : 0;
+    const defaultIndex = this.tracks.findIndex((track) => getTrackKey(track) === DEFAULT_TRACK_ID);
+    this.currentIndex = savedIndex >= 0 ? savedIndex : defaultIndex >= 0 ? defaultIndex : 0;
 
+    if (!saved.trackKey) {
+      this.saveSettings();
+    }
+
+    this.ytWrapEl.innerHTML = '';
     this.syncTrackUI();
     this.syncDOMState();
 
@@ -627,7 +634,7 @@ export class ShrineMusicPlayer {
 
     const mountId = this.ensureYouTubeMount();
     const playerVars: Record<string, string | number> = {
-      autoplay: 0,
+      autoplay: this.resting ? 1 : 0,
       controls: 0,
       disablekb: 1,
       fs: 0,
@@ -696,14 +703,8 @@ export class ShrineMusicPlayer {
     const track = this.tracks[this.currentIndex];
     if (!track || this.allFailed || this.silenced) return;
 
-    if (track.source === 'youtube') {
-      if (!this.ytPlayer) {
-        this.stopAllBackends(true);
-        const gen = this.playbackGeneration;
-        void this.initYouTubeTrack(track.videoId, this.currentIndex, gen, 0);
-      }
-    } else {
-      this.stopAllBackends(true);
+    this.stopAllBackends(true);
+    if (track.source === 'audio') {
       void this.prefetchLocalAudio(track.audioPath);
     }
   }
@@ -721,24 +722,23 @@ export class ShrineMusicPlayer {
     const delayFadeMs = opts?.delayFadeMs ?? 0;
 
     if (track.source === 'youtube') {
+      if (!this.resting || !this.cardVisible) {
+        this.stopAllBackends(true);
+        return;
+      }
       if (this.ytPlayer && this.ytReady) {
-        // Already mounted for this track — just stop any local loop and play/pause
         this.clearFadeTimer();
         this.stopLocalLoop();
         const gen = this.playbackGeneration;
-        if (this.resting) {
-          if (delayFadeMs > 0) {
-            this.fadeGainFactor = 0;
-            this.applyActiveVolume();
-            this.safePlayYouTube();
-            this.startDelayedVolumeFade(delayFadeMs, gen);
-          } else {
-            this.fadeGainFactor = 1;
-            this.applyActiveVolume();
-            this.safePlayYouTube();
-          }
+        if (delayFadeMs > 0) {
+          this.fadeGainFactor = 0;
+          this.applyActiveVolume();
+          this.safePlayYouTube();
+          this.startDelayedVolumeFade(delayFadeMs, gen);
         } else {
-          this.safePauseYouTube();
+          this.fadeGainFactor = 1;
+          this.applyActiveVolume();
+          this.safePlayYouTube();
         }
       } else {
         this.stopAllBackends(true);
@@ -876,14 +876,32 @@ export class ShrineMusicPlayer {
     }, FADE_STEP_MS);
   }
 
+  public setCardVisible(visible: boolean): void {
+    this.cardVisible = visible;
+    if (!visible) {
+      if (this.ytPlayer) {
+        this.destroyYouTubePlayer();
+      }
+      return;
+    }
+
+    if (!this.resting || this.silenced || this.allFailed) return;
+    const track = this.tracks[this.currentIndex];
+    if (track && track.source === 'youtube' && !this.ytPlayer) {
+      this.stopAllBackends(true);
+      const gen = this.playbackGeneration;
+      void this.initYouTubeTrack(track.videoId, this.currentIndex, gen, 0);
+    }
+  }
+
   public setResting(isResting: boolean, opts?: { delayFadeMs?: number }): void {
     this.resting = isResting;
     this.clearFadeTimer();
 
     if (!isResting) {
+      this.cardVisible = false;
       this.fadeGainFactor = 0;
-      this.stopLocalLoop();
-      this.safePauseYouTube();
+      this.stopAllBackends(true);
       return;
     }
 

@@ -6,7 +6,7 @@ import { MUSIC_TRACKS } from './config';
 import { BonfireEmbers } from './embers';
 import { BonfireEnvironment } from './environment';
 import { BonfireFlames } from './fire';
-import { BonfireMessages } from './messages';
+import { BonfireMessages, type UIRect } from './messages';
 import { PostProcessing } from './postprocessing';
 import { CoiledSword } from './sword';
 import { ShrineMusicPlayer } from './youtube';
@@ -20,7 +20,7 @@ const prefersReducedMotion = (): boolean => reducedMotionQuery.matches;
 
 const HUMANITY_STORAGE_KEY = 'bonfire-humanity';
 const HUMANITY_GAIN_MS = 60_000;
-const MESSAGE_REVEAL_MS = 3 * 60_000;
+const MESSAGE_REVEAL_MS = 60_000;
 const BASE_FLAME_HEIGHT = 1.0;
 const BASE_LIGHT_RADIUS = 18.0;
 const BASE_EMBER_COUNT = 260;
@@ -266,7 +266,45 @@ setCameraSpherical(initAzDeg, initElDeg, initDist, initTargetY);
 const environment = new BonfireEnvironment();
 scene.add(environment.group);
 
-const messages = new BonfireMessages(environment.group);
+let guiRootEl: HTMLElement | null = null;
+function pushElementRect(out: UIRect[], el: HTMLElement | null): void {
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  if (r.width > 0 && r.height > 0) {
+    out.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+  }
+}
+
+function getUIRects(): UIRect[] {
+  const rects: UIRect[] = [];
+  // Keep bottom-center stand-up / rest buttons clear both standing and resting
+  pushElementRect(rects, standUpBtn);
+  pushElementRect(rects, restBtn);
+  // Keep rest HUD clear during rest (and pre-reserve top-left when lit so runes don't spawn under it)
+  if (resting || state.lit) {
+    pushElementRect(rects, restHud);
+  }
+  // Keep music card / recall button clear whenever available
+  if (!shrinePlayerCard.classList.contains('is-unavailable')) {
+    pushElementRect(rects, shrinePlayerCard);
+  }
+  if (recallSongBtn.classList.contains('is-available')) {
+    pushElementRect(rects, recallSongBtn);
+  }
+  // Keep bottom-right fire audio pill clear when visible
+  if (!resting || document.body.classList.contains('is-song-inactive')) {
+    pushElementRect(rects, audioControls);
+  }
+  if (isDebug && !resting) {
+    pushElementRect(rects, guiRootEl);
+  }
+  return rects;
+}
+
+const messages = new BonfireMessages(environment.group, {
+  camera,
+  getUIRects,
+});
 scene.add(messages.group);
 
 const sword = new CoiledSword();
@@ -308,9 +346,11 @@ musicVolumeSlider.addEventListener('input', () => {
 });
 silenceSongBtn.addEventListener('click', () => {
   shrineMusic.silence();
+  messages.refreshLayout();
 });
 recallSongBtn.addEventListener('click', () => {
   shrineMusic.restore();
+  messages.refreshLayout();
 });
 
 const post = new PostProcessing(renderer, scene, camera, window.innerWidth, window.innerHeight);
@@ -324,7 +364,7 @@ let resting = false;
 let restSettleTimer: number | null = null;
 let restAccumMs = 0;
 let messageRevealAccumMs = 0;
-let openRuneIndex = -1;
+let openRuneId = -1;
 let lastRestTickMs = performance.now();
 let gainPulseTimer: number | null = null;
 let messageTimer: number | null = null;
@@ -460,6 +500,8 @@ function enterRest(): void {
     applyRestControlLimits(REST_TARGET_Y, restDist);
     document.body.classList.add('is-rest-settled');
     shrineMusic.setResting(true, { delayFadeMs: 0 });
+    shrineMusic.setCardVisible(true);
+    messages.refreshLayout();
   } else {
     const startSlack = Math.max(0, computeMinFramingDistance(cur.elRad, cur.targetY) - cur.dist);
     controls.enabled = false;
@@ -476,6 +518,8 @@ function enterRest(): void {
       restSettleTimer = null;
       if (resting) {
         document.body.classList.add('is-rest-settled');
+        shrineMusic.setCardVisible(true);
+        messages.refreshLayout();
       }
     }, 1850);
   }
@@ -490,7 +534,9 @@ function exitRest(): void {
     restSettleTimer = null;
   }
   document.body.classList.remove('is-rest-settled');
+  shrineMusic.setCardVisible(false);
   shrineMusic.setResting(false);
+  messages.refreshLayout();
 
   const cur = getCurrentCameraPose();
   const standMinDist = computeMinFramingDistance(standingPose.elRad, standingPose.targetY);
@@ -586,17 +632,18 @@ if (state.lit) {
   audio.ignite();
 }
 
-function openRuneMessage(index: number, text: string): void {
-  openRuneIndex = index;
-  messages.setActiveIndex(index);
+function openRuneMessage(id: number, text: string): void {
+  openRuneId = id;
+  messages.markRead(id);
+  messages.setActiveId(id);
   runeMessageText.textContent = text;
   runeModal.classList.add('visible');
 }
 
 function closeRuneMessage(): void {
-  if (openRuneIndex === -1 && !runeModal.classList.contains('visible')) return;
-  openRuneIndex = -1;
-  messages.setActiveIndex(-1);
+  if (openRuneId === -1 && !runeModal.classList.contains('visible')) return;
+  openRuneId = -1;
+  messages.setActiveId(-1);
   runeModal.classList.remove('visible');
 }
 
@@ -718,13 +765,13 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   const runeHit = messages.raycast(raycaster);
   const swordHits = !resting ? raycaster.intersectObject(sword.hitbox, false) : [];
   if (runeHit && (swordHits.length === 0 || runeHit.distance <= swordHits[0].distance)) {
-    messages.setHoveredIndex(runeHit.index);
+    messages.setHoveredId(runeHit.id);
     renderer.domElement.style.cursor = 'pointer';
   } else if (swordHits.length > 0) {
-    messages.setHoveredIndex(-1);
+    messages.setHoveredId(-1);
     renderer.domElement.style.cursor = 'pointer';
   } else {
-    messages.setHoveredIndex(-1);
+    messages.setHoveredId(-1);
     renderer.domElement.style.cursor = 'grab';
   }
 });
@@ -753,10 +800,10 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   const runeHit = messages.raycast(raycaster);
   const swordHits = !resting ? raycaster.intersectObject(sword.hitbox, false) : [];
   if (runeHit && (swordHits.length === 0 || runeHit.distance <= swordHits[0].distance)) {
-    if (openRuneIndex === runeHit.index && runeModal.classList.contains('visible')) {
+    if (openRuneId === runeHit.id && runeModal.classList.contains('visible')) {
       closeRuneMessage();
     } else {
-      openRuneMessage(runeHit.index, runeHit.message);
+      openRuneMessage(runeHit.id, runeHit.message);
     }
   } else if (swordHits.length > 0) {
     if (!state.lit) {
@@ -771,6 +818,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
 
 // Debug panel (lil-gui) — only visible with ?debug in URL
 const gui = new GUI({ title: 'Bonfire Controls', width: 250 });
+guiRootEl = gui.domElement;
 flameHeightCtrl = gui.add(state, 'flameHeight', 0.4, 2.0, 0.05).name('Flame Height').onChange(() => {
   fire.setParams({ flameHeight: state.flameHeight });
 });
@@ -799,7 +847,10 @@ const actions = {
   },
   grantHumanity: () => grantHumanity(10),
   revealRune: () => {
-    messages.revealNext(simTime);
+    const replacedId = messages.advanceRune(simTime);
+    if (replacedId !== null && replacedId === openRuneId) {
+      closeRuneMessage();
+    }
   },
 };
 gui.add(actions, 'toggleFire').name('Ignite / Extinguish');
@@ -827,6 +878,7 @@ window.addEventListener('resize', () => {
       applyCameraPoseRad(cur.azRad, cur.elRad, reqDist, cur.targetY);
     }
   }
+  messages.refreshLayout();
 });
 
 // Debug helpers for verification scripts
@@ -945,7 +997,7 @@ function animate(): void {
     }
   }
 
-  // Gain 1 humanity every 60s and reveal 1 new rune message every 3 min while resting with tab visible
+  // Gain 1 humanity every 60s and add/replace 1 rune every 60s while resting with tab visible
   const nowMs = performance.now();
   const stepMs = Math.min(Math.max(0, nowMs - lastRestTickMs), 1000);
   lastRestTickMs = nowMs;
@@ -955,12 +1007,17 @@ function animate(): void {
       restAccumMs -= HUMANITY_GAIN_MS;
       grantHumanity(1);
     }
-    if (!messages.allRevealed()) {
+    if (messages.canAdvance()) {
       messageRevealAccumMs += stepMs;
-      while (messageRevealAccumMs >= MESSAGE_REVEAL_MS && !messages.allRevealed()) {
+      while (messageRevealAccumMs >= MESSAGE_REVEAL_MS && messages.canAdvance()) {
         messageRevealAccumMs -= MESSAGE_REVEAL_MS;
-        messages.revealNext(simTime);
+        const replacedId = messages.advanceRune(simTime);
+        if (replacedId !== null && replacedId === openRuneId) {
+          closeRuneMessage();
+        }
       }
+    } else {
+      messageRevealAccumMs = 0;
     }
   }
 
@@ -994,6 +1051,8 @@ function animate(): void {
           restSettleTimer = null;
         }
         document.body.classList.add('is-rest-settled');
+        shrineMusic.setCardVisible(true);
+        messages.refreshLayout();
       } else {
         applyStandingControlLimits();
       }

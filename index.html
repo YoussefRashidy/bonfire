@@ -140,7 +140,7 @@
         backdrop-filter: blur(8px);
         font-family: Georgia, 'Times New Roman', serif;
         color: #e2d5be;
-        z-index: 14;
+        z-index: 18;
         opacity: 0;
         pointer-events: none;
         transition: opacity 0.85s ease;
@@ -163,7 +163,6 @@
         margin: 0 auto;
         background: #040509;
         outline: 1px solid rgba(196, 164, 104, 0.28);
-        overflow: hidden;
         position: relative;
       }
 
@@ -171,7 +170,6 @@
       #local-track-art {
         width: 200px;
         height: 200px;
-        overflow: hidden;
         position: relative;
       }
 
@@ -186,6 +184,11 @@
         width: 200px;
         height: 200px;
         border: 0;
+      }
+
+      body.is-resting.is-rest-settled #shrine-player-card:not(.is-unavailable) #youtube-player-wrap,
+      body.is-resting.is-rest-settled #shrine-player-card:not(.is-unavailable) #youtube-player-wrap iframe {
+        pointer-events: auto;
       }
 
       .shrine-track-header {
@@ -749,12 +752,10 @@
       <button id="rune-close-btn" class="bonfire-btn" type="button">Close</button>
     </div>
 
-    <div id="shrine-player-card" class="is-unavailable" role="region" aria-label="Firelink Shrine">
+    <div id="shrine-player-card" class="is-unavailable" role="region" aria-label="Vampire's Piano — TAD">
       <div id="card-media-slot">
-        <div id="youtube-player-wrap">
-          <div id="youtube-player"></div>
-        </div>
-        <div id="local-track-art" hidden>
+        <div id="youtube-player-wrap" hidden></div>
+        <div id="local-track-art">
           <svg viewBox="0 0 200 200" width="200" height="200" aria-hidden="true">
             <defs>
               <linearGradient id="vp-sky" x1="0%" y1="0%" x2="0%" y2="100%">
@@ -850,8 +851,8 @@
           </svg>
         </button>
         <div class="shrine-track-meta">
-          <h2 id="track-title" class="shrine-card-title">Firelink Shrine</h2>
-          <p id="track-artist" class="shrine-card-artist">Motoi Sakuraba</p>
+          <h2 id="track-title" class="shrine-card-title">Vampire's Piano</h2>
+          <p id="track-artist" class="shrine-card-artist">TAD</p>
         </div>
         <button id="next-track-btn" class="shrine-nav-btn" type="button" title="Next track" aria-label="Next track">
           <svg viewBox="0 0 16 16" aria-hidden="true">

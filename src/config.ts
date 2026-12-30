@@ -15,6 +15,8 @@ export type MusicTrack =
       audioPath: string;
     };
 
+export const DEFAULT_TRACK_ID = 'vampires-piano';
+
 export const MUSIC_TRACKS: MusicTrack[] = [
   {
     id: 'firelink-shrine',
