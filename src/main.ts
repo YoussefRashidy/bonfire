@@ -2,7 +2,7 @@ import GUI from 'lil-gui';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { BonfireAudio } from './audio';
-import { YOUTUBE_VIDEO_ID } from './config';
+import { MUSIC_TRACKS } from './config';
 import { BonfireEmbers } from './embers';
 import { BonfireEnvironment } from './environment';
 import { BonfireFlames } from './fire';
@@ -103,6 +103,11 @@ const runeMessageText = document.getElementById('rune-message-text')!;
 const runeCloseBtn = document.getElementById('rune-close-btn') as HTMLButtonElement;
 const shrinePlayerCard = document.getElementById('shrine-player-card')!;
 const youtubePlayerWrap = document.getElementById('youtube-player-wrap')!;
+const localTrackArt = document.getElementById('local-track-art')!;
+const trackTitleEl = document.getElementById('track-title')!;
+const trackArtistEl = document.getElementById('track-artist')!;
+const prevTrackBtn = document.getElementById('prev-track-btn') as HTMLButtonElement;
+const nextTrackBtn = document.getElementById('next-track-btn') as HTMLButtonElement;
 const musicVolumeSlider = document.getElementById('music-volume-slider') as HTMLInputElement;
 const cardFireSlider = document.getElementById('card-fire-slider') as HTMLInputElement;
 const silenceSongBtn = document.getElementById('silence-song-btn') as HTMLButtonElement;
@@ -275,8 +280,13 @@ scene.add(embers.group);
 
 const audio = new BonfireAudio();
 const shrineMusic = new ShrineMusicPlayer({
-  videoId: YOUTUBE_VIDEO_ID,
-  wrapEl: youtubePlayerWrap,
+  tracks: MUSIC_TRACKS,
+  ytWrapEl: youtubePlayerWrap,
+  artEl: localTrackArt,
+  titleEl: trackTitleEl,
+  artistEl: trackArtistEl,
+  prevBtnEl: prevTrackBtn,
+  nextBtnEl: nextTrackBtn,
   cardEl: shrinePlayerCard,
   recallBtnEl: recallSongBtn,
 });
@@ -287,6 +297,12 @@ for (const el of [shrinePlayerCard, recallSongBtn]) {
     el.addEventListener(evName, (e) => e.stopPropagation());
   }
 }
+prevTrackBtn.addEventListener('click', () => {
+  shrineMusic.prevTrack();
+});
+nextTrackBtn.addEventListener('click', () => {
+  shrineMusic.nextTrack();
+});
 musicVolumeSlider.addEventListener('input', () => {
   shrineMusic.setVolume(Number(musicVolumeSlider.value));
 });

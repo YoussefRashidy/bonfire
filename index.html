@@ -157,7 +157,7 @@
         visibility: hidden;
       }
 
-      #youtube-player-wrap {
+      #card-media-slot {
         width: 200px;
         height: 200px;
         margin: 0 auto;
@@ -167,28 +167,98 @@
         position: relative;
       }
 
-      #youtube-player-wrap iframe {
+      #youtube-player-wrap,
+      #local-track-art {
+        width: 200px;
+        height: 200px;
+        overflow: hidden;
+        position: relative;
+      }
+
+      #youtube-player-wrap[hidden],
+      #local-track-art[hidden] {
+        display: none !important;
+      }
+
+      #youtube-player-wrap iframe,
+      #local-track-art svg {
         display: block;
         width: 200px;
         height: 200px;
         border: 0;
       }
 
-      .shrine-card-title {
-        margin: 11px 0 4px;
-        font-size: 15px;
-        font-weight: normal;
-        letter-spacing: 0.1em;
-        color: #ecdab8;
-        text-shadow: 0 1px 6px rgba(0, 0, 0, 0.88);
+      .shrine-track-header {
+        margin-top: 11px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
       }
 
-      .shrine-card-lore {
+      .shrine-track-meta {
+        flex: 1;
+        min-width: 0;
+        text-align: center;
+      }
+
+      .shrine-card-title {
+        margin: 0 0 2px;
+        font-size: 14.5px;
+        font-weight: normal;
+        letter-spacing: 0.08em;
+        color: #ecdab8;
+        text-shadow: 0 1px 6px rgba(0, 0, 0, 0.88);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .shrine-card-artist {
         margin: 0;
         font-size: 11.5px;
-        line-height: 1.44;
-        letter-spacing: 0.02em;
+        line-height: 1.35;
+        letter-spacing: 0.04em;
         color: rgba(208, 194, 168, 0.78);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .shrine-nav-btn {
+        width: 26px;
+        height: 26px;
+        padding: 0;
+        flex-shrink: 0;
+        display: grid;
+        place-items: center;
+        border: 1px solid rgba(196, 164, 104, 0.3);
+        border-radius: 2px;
+        background: rgba(18, 16, 13, 0.55);
+        color: rgba(226, 209, 178, 0.86);
+        cursor: pointer;
+        touch-action: manipulation;
+        transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+      }
+
+      .shrine-nav-btn:not(:disabled):hover {
+        border-color: rgba(222, 182, 112, 0.68);
+        background: rgba(34, 26, 17, 0.82);
+        color: #f6e3c2;
+      }
+
+      .shrine-nav-btn:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+      }
+
+      .shrine-nav-btn svg {
+        width: 13px;
+        height: 13px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
       }
 
       .shrine-card-rule {
@@ -680,11 +750,115 @@
     </div>
 
     <div id="shrine-player-card" class="is-unavailable" role="region" aria-label="Firelink Shrine">
-      <div id="youtube-player-wrap">
-        <div id="youtube-player"></div>
+      <div id="card-media-slot">
+        <div id="youtube-player-wrap">
+          <div id="youtube-player"></div>
+        </div>
+        <div id="local-track-art" hidden>
+          <svg viewBox="0 0 200 200" width="200" height="200" aria-hidden="true">
+            <defs>
+              <linearGradient id="vp-sky" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#070a14" />
+                <stop offset="55%" stop-color="#101627" />
+                <stop offset="100%" stop-color="#181722" />
+              </linearGradient>
+              <radialGradient id="vp-moon-glow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#d8e0f2" stop-opacity="0.34" />
+                <stop offset="60%" stop-color="#7c8fb4" stop-opacity="0.09" />
+                <stop offset="100%" stop-color="#0c101b" stop-opacity="0" />
+              </radialGradient>
+              <radialGradient id="vp-candle-glow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#ffbb5c" stop-opacity="0.62" />
+                <stop offset="40%" stop-color="#c96e20" stop-opacity="0.22" />
+                <stop offset="100%" stop-color="#120c08" stop-opacity="0" />
+              </radialGradient>
+              <linearGradient id="vp-wood" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#1c1614" />
+                <stop offset="100%" stop-color="#090709" />
+              </linearGradient>
+            </defs>
+            <rect width="200" height="200" fill="url(#vp-sky)" />
+            <!-- Gothic arch window -->
+            <path d="M44 134 V72 Q44 30 100 18 Q156 30 156 72 V134 Z" fill="#0b101d" stroke="#2d2926" stroke-width="4" />
+            <circle cx="116" cy="58" r="34" fill="url(#vp-moon-glow)" />
+            <!-- Crescent moon -->
+            <path d="M122 44 A13 13 0 1 0 126 68 A10.5 10.5 0 1 1 122 44 Z" fill="#d9e0f0" opacity="0.88" />
+            <!-- Window tracery -->
+            <line x1="100" y1="20" x2="100" y2="134" stroke="#201d1c" stroke-width="2.2" />
+            <line x1="46" y1="90" x2="154" y2="90" stroke="#201d1c" stroke-width="2" />
+            <path d="M72 90 Q72 52 100 36 Q128 52 128 90" fill="none" stroke="#201d1c" stroke-width="1.8" />
+            <!-- Subtle drifting mist -->
+            <ellipse cx="82" cy="112" rx="46" ry="11" fill="#8b9ab8" opacity="0.08" />
+            <ellipse cx="122" cy="122" rx="44" ry="9" fill="#8b9ab8" opacity="0.06" />
+            <!-- Candle warm halo behind piano -->
+            <circle cx="144" cy="100" r="40" fill="url(#vp-candle-glow)" />
+            <!-- Parlor / grand piano body silhouette -->
+            <path d="M18 144 L182 144 L182 198 L18 198 Z" fill="url(#vp-wood)" />
+            <path d="M18 134 L182 134 L182 144 L18 144 Z" fill="#231c18" stroke="#3c3024" stroke-width="0.8" />
+            <path d="M26 116 L174 116 L174 134 L26 134 Z" fill="#130f10" stroke="#2f261e" stroke-width="0.8" />
+            <!-- Open piano lid angled subtly -->
+            <path d="M22 116 L132 76 L154 116 Z" fill="#100d0f" stroke="#473828" stroke-width="1" />
+            <!-- Music stand -->
+            <path d="M68 118 L128 118 L124 133 L72 133 Z" fill="#1f1814" stroke="#634f35" stroke-width="0.7" />
+            <rect x="78" y="108" width="40" height="19" fill="#d8cbb2" opacity="0.82" />
+            <line x1="83" y1="113" x2="113" y2="113" stroke="#3b3129" stroke-width="0.7" opacity="0.6" />
+            <line x1="83" y1="117" x2="113" y2="117" stroke="#3b3129" stroke-width="0.7" opacity="0.6" />
+            <line x1="83" y1="121" x2="108" y2="121" stroke="#3b3129" stroke-width="0.7" opacity="0.6" />
+            <!-- Brass candlestick & flame -->
+            <rect x="137" y="114" width="14" height="2.4" rx="1" fill="#8f7242" />
+            <rect x="142.4" y="105" width="3.2" height="9" fill="#b49257" />
+            <rect x="141.6" y="99" width="4.8" height="7" rx="0.8" fill="#dfd2bc" />
+            <path d="M144 89 C146.8 93 147.2 96.4 144 98.5 C140.8 96.4 141.2 93 144 89 Z" fill="#ffb84d" />
+            <path d="M144 92 C145.4 94 145.5 96.2 144 97.6 C142.5 96.2 142.6 94 144 92 Z" fill="#fff1c4" />
+            <!-- Keyboard ivory keys -->
+            <rect x="28" y="144" width="144" height="28" fill="#d8ccb4" />
+            <g stroke="#2a221b" stroke-width="0.8" opacity="0.72">
+              <line x1="40" y1="144" x2="40" y2="172" />
+              <line x1="52" y1="144" x2="52" y2="172" />
+              <line x1="64" y1="144" x2="64" y2="172" />
+              <line x1="76" y1="144" x2="76" y2="172" />
+              <line x1="88" y1="144" x2="88" y2="172" />
+              <line x1="100" y1="144" x2="100" y2="172" />
+              <line x1="112" y1="144" x2="112" y2="172" />
+              <line x1="124" y1="144" x2="124" y2="172" />
+              <line x1="136" y1="144" x2="136" y2="172" />
+              <line x1="148" y1="144" x2="148" y2="172" />
+              <line x1="160" y1="144" x2="160" y2="172" />
+            </g>
+            <!-- Keyboard ebony keys -->
+            <g fill="#0c0a0d">
+              <rect x="36.5" y="144" width="7" height="17" rx="0.6" />
+              <rect x="48.5" y="144" width="7" height="17" rx="0.6" />
+              <rect x="72.5" y="144" width="7" height="17" rx="0.6" />
+              <rect x="84.5" y="144" width="7" height="17" rx="0.6" />
+              <rect x="96.5" y="144" width="7" height="17" rx="0.6" />
+              <rect x="120.5" y="144" width="7" height="17" rx="0.6" />
+              <rect x="132.5" y="144" width="7" height="17" rx="0.6" />
+              <rect x="156.5" y="144" width="7" height="17" rx="0.6" />
+            </g>
+            <!-- Warm candlelight sheen across keys -->
+            <rect x="28" y="144" width="144" height="28" fill="url(#vp-candle-glow)" opacity="0.28" />
+            <!-- Tarnished gold corner ticks -->
+            <path d="M8 18 V8 H18 M182 8 H192 V18 M8 182 V192 H18 M182 192 H192 V182" fill="none" stroke="#c4a468" stroke-width="1" opacity="0.45" />
+          </svg>
+        </div>
       </div>
-      <h2 class="shrine-card-title">Firelink Shrine</h2>
-      <p class="shrine-card-lore">Motoi Sakuraba. A song for those who sit a while.</p>
+      <div class="shrine-track-header">
+        <button id="prev-track-btn" class="shrine-nav-btn" type="button" title="Previous track" aria-label="Previous track">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <polyline points="10 3 5 8 10 13" />
+          </svg>
+        </button>
+        <div class="shrine-track-meta">
+          <h2 id="track-title" class="shrine-card-title">Firelink Shrine</h2>
+          <p id="track-artist" class="shrine-card-artist">Motoi Sakuraba</p>
+        </div>
+        <button id="next-track-btn" class="shrine-nav-btn" type="button" title="Next track" aria-label="Next track">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <polyline points="6 3 11 8 6 13" />
+          </svg>
+        </button>
+      </div>
       <div class="shrine-card-rule"></div>
       <label class="shrine-slider-row" for="music-volume-slider">
         <span class="shrine-slider-label">Music</span>
