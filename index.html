@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bonfire</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='6' fill='%23ff7a18'/></svg>"
+    />
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #05070c;
+        color: #d6ccba;
+        font-family: Georgia, 'Times New Roman', serif;
+        user-select: none;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      #app {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      #flame-message {
+        position: fixed;
+        left: 50%;
+        bottom: 12%;
+        transform: translate(-50%, 8px);
+        pointer-events: none;
+        text-align: center;
+        opacity: 0;
+        transition: opacity 1.2s ease, transform 1.6s ease;
+        z-index: 10;
+      }
+
+      #flame-message.visible {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+
+      #flame-message .label {
+        font-size: clamp(19px, 2.5vw, 31px);
+        letter-spacing: 0.28em;
+        text-transform: uppercase;
+        color: rgba(242, 220, 182, 0.94);
+        text-shadow:
+          0 0 22px rgba(255, 128, 30, 0.42),
+          0 2px 12px rgba(0, 0, 0, 0.92);
+      }
+
+      #flame-message .rule {
+        width: min(380px, 62vw);
+        height: 1px;
+        margin: 11px auto 0;
+        background: linear-gradient(
+          90deg,
+          transparent 0%,
+          rgba(232, 174, 92, 0.62) 32%,
+          rgba(232, 174, 92, 0.62) 68%,
+          transparent 100%
+        );
+      }
+
+      #ignite-hint {
+        position: fixed;
+        left: 50%;
+        bottom: 28px;
+        transform: translateX(-50%);
+        pointer-events: none;
+        font-size: 13px;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: rgba(214, 200, 174, 0.62);
+        text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
+        transition: opacity 0.9s ease;
+        z-index: 9;
+      }
+
+      #ignite-hint.hidden {
+        opacity: 0;
+      }
+
+      #audio-controls {
+        position: fixed;
+        right: 18px;
+        bottom: 18px;
+        height: 38px;
+        padding: 0 5px 0 13px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid rgba(214, 198, 168, 0.24);
+        border-radius: 999px;
+        background: rgba(10, 12, 18, 0.56);
+        backdrop-filter: blur(6px);
+        z-index: 12;
+        transition: opacity 0.55s ease, border-color 0.2s ease, background 0.2s ease;
+      }
+
+      #audio-controls:hover {
+        border-color: rgba(235, 165, 88, 0.48);
+        background: rgba(18, 15, 13, 0.68);
+      }
+
+      #shrine-player-card {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        width: 228px;
+        padding: 13px 13px 12px;
+        display: flex;
+        flex-direction: column;
+        background: linear-gradient(180deg, rgba(12, 13, 19, 0.92) 0%, rgba(7, 8, 13, 0.95) 100%);
+        border: 1px solid rgba(196, 164, 104, 0.46);
+        border-radius: 3px;
+        box-shadow:
+          0 12px 36px rgba(0, 0, 0, 0.76),
+          inset 0 0 0 1px rgba(196, 164, 104, 0.12);
+        backdrop-filter: blur(8px);
+        font-family: Georgia, 'Times New Roman', serif;
+        color: #e2d5be;
+        z-index: 14;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.85s ease;
+      }
+
+      body.is-resting.is-rest-settled #shrine-player-card:not(.is-unavailable) {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      #shrine-player-card.is-unavailable {
+        opacity: 0 !important;
+        pointer-events: none !important;
+        visibility: hidden;
+      }
+
+      #youtube-player-wrap {
+        width: 200px;
+        height: 200px;
+        margin: 0 auto;
+        background: #040509;
+        outline: 1px solid rgba(196, 164, 104, 0.28);
+        overflow: hidden;
+        position: relative;
+      }
+
+      #youtube-player-wrap iframe {
+        display: block;
+        width: 200px;
+        height: 200px;
+        border: 0;
+      }
+
+      .shrine-card-title {
+        margin: 11px 0 4px;
+        font-size: 15px;
+        font-weight: normal;
+        letter-spacing: 0.1em;
+        color: #ecdab8;
+        text-shadow: 0 1px 6px rgba(0, 0, 0, 0.88);
+      }
+
+      .shrine-card-lore {
+        margin: 0;
+        font-size: 11.5px;
+        line-height: 1.44;
+        letter-spacing: 0.02em;
+        color: rgba(208, 194, 168, 0.78);
+      }
+
+      .shrine-card-rule {
+        height: 1px;
+        margin: 10px 0 9px;
+        background: linear-gradient(
+          90deg,
+          rgba(196, 164, 104, 0.44) 0%,
+          rgba(196, 164, 104, 0.15) 78%,
+          transparent 100%
+        );
+      }
+
+      .shrine-slider-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 5px;
+      }
+
+      .shrine-slider-label {
+        width: 42px;
+        flex-shrink: 0;
+        font-size: 10.5px;
+        letter-spacing: 0.11em;
+        text-transform: uppercase;
+        color: rgba(214, 198, 168, 0.78);
+      }
+
+      #volume-slider,
+      #music-volume-slider,
+      #card-fire-slider {
+        width: 82px;
+        height: 18px;
+        margin: 0;
+        cursor: pointer;
+        appearance: none;
+        -webkit-appearance: none;
+        background: transparent;
+        transition: opacity 0.2s ease;
+      }
+
+      #music-volume-slider,
+      #card-fire-slider {
+        flex: 1;
+        width: 100%;
+        height: 16px;
+      }
+
+      #audio-controls.is-muted #volume-slider {
+        opacity: 0.48;
+      }
+
+      #volume-slider::-webkit-slider-runnable-track {
+        height: 3px;
+        border-radius: 2px;
+        background: rgba(214, 198, 168, 0.26);
+      }
+
+      #volume-slider::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 12px;
+        height: 12px;
+        margin-top: -4.5px;
+        border-radius: 50%;
+        background: #e8ae5c;
+        border: 1px solid rgba(255, 236, 204, 0.75);
+        box-shadow: 0 0 8px rgba(255, 140, 42, 0.45);
+      }
+
+      #volume-slider::-moz-range-track {
+        height: 3px;
+        border-radius: 2px;
+        background: rgba(214, 198, 168, 0.26);
+      }
+
+      #volume-slider::-moz-range-thumb {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: #e8ae5c;
+        border: 1px solid rgba(255, 236, 204, 0.75);
+        box-shadow: 0 0 8px rgba(255, 140, 42, 0.45);
+      }
+
+      #music-volume-slider::-webkit-slider-runnable-track,
+      #card-fire-slider::-webkit-slider-runnable-track {
+        height: 2px;
+        border-radius: 1px;
+        background: rgba(196, 164, 104, 0.34);
+      }
+
+      #music-volume-slider::-webkit-slider-thumb,
+      #card-fire-slider::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 10px;
+        height: 10px;
+        margin-top: -4px;
+        border-radius: 50%;
+        background: #cfa866;
+        border: 1px solid rgba(244, 226, 188, 0.78);
+        box-shadow: 0 0 6px rgba(196, 152, 76, 0.35);
+      }
+
+      #music-volume-slider::-moz-range-track,
+      #card-fire-slider::-moz-range-track {
+        height: 2px;
+        border-radius: 1px;
+        background: rgba(196, 164, 104, 0.34);
+      }
+
+      #music-volume-slider::-moz-range-thumb,
+      #card-fire-slider::-moz-range-thumb {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #cfa866;
+        border: 1px solid rgba(244, 226, 188, 0.78);
+        box-shadow: 0 0 6px rgba(196, 152, 76, 0.35);
+      }
+
+      #silence-song-btn {
+        margin-top: 6px;
+        width: 100%;
+        min-height: 29px;
+        padding: 4px 10px;
+        border: 1px solid rgba(196, 164, 104, 0.28);
+        border-radius: 2px;
+        background: rgba(18, 16, 13, 0.58);
+        color: rgba(224, 207, 176, 0.84);
+        font-family: Georgia, 'Times New Roman', serif;
+        font-size: 10.5px;
+        letter-spacing: 0.13em;
+        text-transform: uppercase;
+        cursor: pointer;
+        touch-action: manipulation;
+        transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+      }
+
+      #silence-song-btn:hover {
+        border-color: rgba(218, 178, 108, 0.65);
+        background: rgba(34, 26, 17, 0.82);
+        color: #f4e1c1;
+      }
+
+      #recall-song-btn {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        min-height: 36px;
+        padding: 0 15px;
+        border: 1px solid rgba(196, 164, 104, 0.42);
+        border-radius: 3px;
+        background: linear-gradient(180deg, rgba(13, 14, 20, 0.9) 0%, rgba(7, 8, 13, 0.94) 100%);
+        box-shadow:
+          0 8px 24px rgba(0, 0, 0, 0.65),
+          inset 0 0 0 1px rgba(196, 164, 104, 0.1);
+        color: rgba(228, 212, 182, 0.88);
+        font-family: Georgia, 'Times New Roman', serif;
+        font-size: 11px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        cursor: pointer;
+        touch-action: manipulation;
+        z-index: 14;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.65s ease, border-color 0.2s ease, color 0.2s ease;
+      }
+
+      #recall-song-btn:hover {
+        border-color: rgba(224, 184, 114, 0.72);
+        color: #f6e4c4;
+      }
+
+      body.is-resting.is-rest-settled #recall-song-btn.is-available {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      #mute-btn {
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        border: none;
+        border-radius: 50%;
+        background: transparent;
+        color: rgba(226, 212, 188, 0.85);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        transition: background 0.2s ease, color 0.2s ease;
+      }
+
+      #mute-btn:hover {
+        background: rgba(235, 165, 88, 0.14);
+        color: #f4d9ad;
+      }
+
+      #mute-btn svg {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .bonfire-btn {
+        min-height: 40px;
+        padding: 0 20px;
+        border-radius: 999px;
+        border: 1px solid rgba(214, 198, 168, 0.28);
+        background: rgba(10, 12, 18, 0.66);
+        backdrop-filter: blur(6px);
+        color: rgba(236, 220, 192, 0.92);
+        font-family: Georgia, 'Times New Roman', serif;
+        font-size: 12.5px;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        cursor: pointer;
+        touch-action: manipulation;
+        transition:
+          opacity 0.55s ease,
+          border-color 0.2s ease,
+          background 0.2s ease,
+          color 0.2s ease,
+          box-shadow 0.25s ease;
+      }
+
+      .bonfire-btn:not(:disabled):hover {
+        border-color: rgba(235, 165, 88, 0.64);
+        background: rgba(26, 19, 14, 0.8);
+        color: #f7dfb5;
+        box-shadow: 0 0 18px rgba(255, 132, 36, 0.18);
+      }
+
+      .bonfire-btn:disabled {
+        opacity: 0.42;
+        cursor: not-allowed;
+      }
+
+      #rest-btn {
+        position: fixed;
+        left: 50%;
+        bottom: 24px;
+        transform: translateX(-50%);
+        z-index: 11;
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      #rest-btn.visible {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      #rest-hud {
+        position: fixed;
+        top: 20px;
+        left: 20px;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        z-index: 13;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.65s ease;
+      }
+
+      #humanity-counter {
+        height: 44px;
+        padding: 0 16px 0 11px;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        border-radius: 999px;
+        border: 1px solid rgba(206, 212, 228, 0.24);
+        background: rgba(8, 10, 16, 0.72);
+        backdrop-filter: blur(6px);
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+        transition: border-color 0.45s ease, box-shadow 0.45s ease;
+      }
+
+      #humanity-counter.gained {
+        border-color: rgba(236, 242, 255, 0.62);
+        box-shadow: 0 0 18px rgba(210, 224, 255, 0.28);
+      }
+
+      #humanity-wisp {
+        width: 22px;
+        height: 28px;
+        flex-shrink: 0;
+        filter: drop-shadow(0 0 6px rgba(214, 226, 248, 0.38));
+      }
+
+      #humanity-count {
+        font-size: 19px;
+        letter-spacing: 0.06em;
+        color: #ece6d8;
+        min-width: 1.3ch;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+      }
+
+      #rune-modal {
+        position: fixed;
+        left: 50%;
+        bottom: 86px;
+        transform: translate(-50%, 6px);
+        z-index: 16;
+        min-width: min(320px, calc(100vw - 32px));
+        max-width: min(480px, calc(100vw - 32px));
+        padding: 16px 22px 14px;
+        border-radius: 14px;
+        border: 1px solid rgba(255, 146, 52, 0.44);
+        background: linear-gradient(180deg, rgba(16, 12, 10, 0.88) 0%, rgba(9, 10, 15, 0.92) 100%);
+        backdrop-filter: blur(8px);
+        box-shadow:
+          0 10px 34px rgba(0, 0, 0, 0.72),
+          0 0 26px rgba(255, 112, 24, 0.18),
+          inset 0 1px 0 rgba(255, 182, 104, 0.18);
+        text-align: center;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.3s ease, transform 0.3s ease;
+      }
+
+      #rune-modal.visible {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translate(-50%, 0);
+      }
+
+      #rune-emblem {
+        color: #ff9436;
+        filter: drop-shadow(0 0 8px rgba(255, 120, 24, 0.65));
+        line-height: 0;
+      }
+
+      #rune-message-text {
+        margin: 8px 0 14px;
+        font-size: clamp(16px, 2vw, 20px);
+        letter-spacing: 0.08em;
+        color: #f7dfc0;
+        text-shadow: 0 0 16px rgba(255, 130, 32, 0.38);
+      }
+
+      #rune-close-btn {
+        min-height: 36px;
+        padding: 0 18px;
+        font-size: 11.5px;
+      }
+
+      #stand-up-btn {
+        position: fixed;
+        left: 50%;
+        bottom: 24px;
+        transform: translateX(-50%);
+        z-index: 13;
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      body.is-resting #rest-hud,
+      body.is-resting #stand-up-btn {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      body.is-resting:not(.is-song-inactive) #audio-controls,
+      body.is-resting #rest-btn,
+      body.is-resting #flame-message,
+      body.is-resting #ignite-hint,
+      body.is-resting .lil-gui.root {
+        opacity: 0 !important;
+        pointer-events: none !important;
+      }
+
+      @media (max-width: 600px) {
+        #shrine-player-card,
+        #recall-song-btn {
+          top: 74px;
+          right: 12px;
+        }
+      }
+
+      .lil-gui.root {
+        --background-color: rgba(10, 12, 18, 0.76);
+        --text-color: #d6ccba;
+        --title-background-color: rgba(20, 16, 14, 0.82);
+        --title-text-color: #e6cfa6;
+        --widget-color: rgba(45, 42, 40, 0.78);
+        --hover-color: rgba(72, 58, 44, 0.88);
+        --focus-color: rgba(92, 68, 44, 0.92);
+        --number-color: #f2b46d;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        border: 1px solid rgba(214, 198, 168, 0.16);
+        transition: opacity 0.55s ease;
+      }
+
+      @media (pointer: coarse) {
+        .bonfire-btn {
+          min-height: 44px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <div id="flame-message" aria-live="polite">
+      <div class="label">The flame endures</div>
+      <div class="rule"></div>
+    </div>
+
+    <div id="ignite-hint">Click the coiled sword to kindle the flame</div>
+
+    <button id="rest-btn" class="bonfire-btn" type="button">Rest at the bonfire</button>
+
+    <div id="rest-hud" aria-label="Bonfire rest controls">
+      <div id="humanity-counter" title="Held humanity">
+        <svg id="humanity-wisp" viewBox="0 0 32 42" aria-hidden="true">
+          <defs>
+            <radialGradient id="wisp-aura" cx="50%" cy="56%" r="50%">
+              <stop offset="0%" stop-color="#dbe5fb" stop-opacity="0.55" />
+              <stop offset="65%" stop-color="#8b9bc0" stop-opacity="0.16" />
+              <stop offset="100%" stop-color="#8b9bc0" stop-opacity="0" />
+            </radialGradient>
+            <linearGradient id="wisp-body" x1="50%" y1="100%" x2="50%" y2="0%">
+              <stop offset="0%" stop-color="#04050a" />
+              <stop offset="58%" stop-color="#0b0e18" />
+              <stop offset="100%" stop-color="#1d2436" />
+            </linearGradient>
+            <linearGradient id="wisp-core" x1="50%" y1="0%" x2="50%" y2="100%">
+              <stop offset="0%" stop-color="#eef3ff" stop-opacity="0.88" />
+              <stop offset="55%" stop-color="#b8c6e6" stop-opacity="0.32" />
+              <stop offset="100%" stop-color="#0b0e18" stop-opacity="0" />
+            </linearGradient>
+          </defs>
+          <ellipse cx="16" cy="23" rx="13" ry="16" fill="url(#wisp-aura)" />
+          <path
+            d="M16 3.5C14.2 8.2 9.2 12.6 8.3 19.6C7.3 27.1 10.6 34.4 16 37.5C21.4 34.4 24.7 27.1 23.7 19.6C22.9 13.7 19.3 10.4 18.2 6.8C17.4 9.5 15.8 11.2 15.3 13.4C14.8 10.1 15.3 6.8 16 3.5Z"
+            fill="url(#wisp-body)"
+            stroke="rgba(226, 234, 250, 0.78)"
+            stroke-width="1.15"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M15.8 14.2C13.6 17.5 12.9 22.4 14.1 27.2C14.7 29.5 15.4 31.1 16 32.2C16.7 31.0 17.4 29.3 17.9 27.0C18.9 22.3 18.0 17.4 15.8 14.2Z"
+            fill="url(#wisp-core)"
+          />
+        </svg>
+        <span id="humanity-count" aria-live="polite">0</span>
+      </div>
+      <button id="offer-humanity-btn" class="bonfire-btn" type="button">Offer humanity</button>
+      <button id="grant-humanity-btn" class="bonfire-btn" type="button" hidden>+10 Humanity</button>
+    </div>
+
+    <button id="stand-up-btn" class="bonfire-btn" type="button" title="Stand up (Esc)">Stand up</button>
+
+    <div id="rune-modal" role="dialog" aria-live="polite" aria-label="Rune message">
+      <div id="rune-emblem" aria-hidden="true">
+        <svg viewBox="0 0 64 20" width="56" height="18">
+          <path
+            d="M6 10h13M45 10h13M25 4l7 6-7 6M39 4l-7 6 7 6M32 2v16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </div>
+      <div id="rune-message-text"></div>
+      <button id="rune-close-btn" class="bonfire-btn" type="button">Close</button>
+    </div>
+
+    <div id="shrine-player-card" class="is-unavailable" role="region" aria-label="Firelink Shrine">
+      <div id="youtube-player-wrap">
+        <div id="youtube-player"></div>
+      </div>
+      <h2 class="shrine-card-title">Firelink Shrine</h2>
+      <p class="shrine-card-lore">Motoi Sakuraba. A song for those who sit a while.</p>
+      <div class="shrine-card-rule"></div>
+      <label class="shrine-slider-row" for="music-volume-slider">
+        <span class="shrine-slider-label">Music</span>
+        <input
+          id="music-volume-slider"
+          type="range"
+          min="0"
+          max="1"
+          step="0.01"
+          value="0.35"
+          aria-label="Music volume"
+        />
+      </label>
+      <label class="shrine-slider-row" for="card-fire-slider">
+        <span class="shrine-slider-label">Fire</span>
+        <input
+          id="card-fire-slider"
+          type="range"
+          min="0"
+          max="1"
+          step="0.01"
+          value="0.25"
+          aria-label="Fire volume"
+        />
+      </label>
+      <button id="silence-song-btn" type="button">Silence the song</button>
+    </div>
+
+    <button id="recall-song-btn" type="button">Recall the song</button>
+
+    <div id="audio-controls" role="group" aria-label="Audio controls">
+      <input
+        id="volume-slider"
+        type="range"
+        min="0"
+        max="1"
+        step="0.01"
+        value="0.25"
+        title="Fire crackle volume"
+        aria-label="Fire crackle volume"
+      />
+      <button id="mute-btn" type="button" title="Toggle mute" aria-label="Toggle mute">
+        <svg id="mute-icon-on" viewBox="0 0 24 24">
+          <path d="M11 5L6 9H2v6h4l5 4V5z" />
+          <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+          <path d="M18.8 5.8a9 9 0 0 1 0 12.4" />
+        </svg>
+        <svg id="mute-icon-off" viewBox="0 0 24 24" style="display: none">
+          <path d="M11 5L6 9H2v6h4l5 4V5z" />
+          <line x1="22" y1="9" x2="16" y2="15" />
+          <line x1="16" y1="9" x2="22" y2="15" />
+        </svg>
+      </button>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
